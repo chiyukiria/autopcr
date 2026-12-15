@@ -380,6 +380,11 @@ class RoomReceiveItemAllResponse(responses.RoomReceiveItemAllResponse):
 
 
 @handles
+class RoomReceiveItemResponse(responses.RoomReceiveItemResponse):
+    update = responses.RoomReceiveItemAllResponse.update
+
+
+@handles
 class RoomMultiGiveGiftResponse(responses.RoomMultiGiveGiftResponse):
     async def update(self, mgr: datamgr, request):
         if self.user_gift_item_list:

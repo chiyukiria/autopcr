@@ -169,6 +169,9 @@ class ModuleManager:
                 for module in modules:
                     resp.order.append(module.key)
                     resp.result[module.key] = await module.do_from(client)
+                    if client.stamina_plan and client.stamina_plan.refill_log:
+                        resp.result[module.key].log += "\n" + "\n".join(client.stamina_plan.refill_log)
+                        client.stamina_plan.refill_log.clear()
                     if resp.result[module.key].status == eResultStatus.PANIC:
                         break
 

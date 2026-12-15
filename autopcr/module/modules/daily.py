@@ -79,11 +79,19 @@ class chara_fortune(Module):
 class mission_receive(Module):
     async def do_task(self, client: pcrclient):
         missions = await client.mission_index()
-        for type_id, condifion in zip([1, 2, 4], [db.is_daily_mission, db.is_stationary_mission, db.is_emblem_mission]): # 我也不知道为什么是1 2 4
-            if any(1 for mission in missions.missions if condifion(mission.mission_id) and mission.mission_status == eMissionStatusType.EnableReceive) or any(1 for mission in missions.season_pack or [] if condifion(mission.mission_id) and not mission.received):
-                resp = await client.mission_receive(type_id)
-                reward = await client.serialize_reward_summary(resp.rewards)
-                self._log("领取了任务奖励，获得了:\n" + reward)
+        plan = client.stamina_plan
+        for type_id, matches in [(1, db.is_daily_mission), (2, db.is_stationary_mission), (4, db.is_emblem_mission)]:
+            if type_id == 1 and plan and plan.smart:
+                rewards = await plan.collect_daily(client, missions, self._log)
+                if not rewards:
+                    continue
+            elif (any(matches(m.mission_id) and m.mission_status == eMissionStatusType.EnableReceive for m in missions.missions or [])
+                  or any(matches(m.mission_id) and not m.received for m in missions.season_pack or [])):
+                rewards = (await client.mission_receive(type_id)).rewards
+            else:
+                continue
+            reward = await client.serialize_reward_summary(rewards)
+            self._log("领取了任务奖励，获得了:\n" + reward)
         if not self.log:
             raise SkipError("没有可领取的任务奖励")
 

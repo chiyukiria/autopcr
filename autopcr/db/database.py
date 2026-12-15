@@ -1353,6 +1353,14 @@ class database():
             )
 
     @lazy_property
+    def room_rewards(self) -> Dict[Tuple[int, int], RoomEffectRewardGet]:
+        with self.dbmgr.session() as db:
+            rows = (db.query(RoomItem.id, RoomEffectRewardGet)
+                    .join(RoomEffect, RoomEffect.id == RoomItem.effect_id_1)
+                    .join(RoomEffectRewardGet, RoomEffectRewardGet.id == RoomEffect.reward_get))
+            return {(item_id, reward.level): reward for item_id, reward in rows}
+
+    @lazy_property
     def room_item_detail(self) -> Dict[int, Dict[int, RoomItemDetail]]:
             with self.dbmgr.session() as db:
                 return ( # id, level
@@ -1362,6 +1370,13 @@ class database():
                     x.to_dict(lambda x: x.level, lambda x: x))
         )
         
+    @lazy_property
+    def mission_rewards(self) -> Dict[int, List[MissionRewardDatum]]:
+        with self.dbmgr.session() as db:
+            return (MissionRewardDatum.query(db)
+                    .group_by(lambda x: x.mission_reward_id)
+                    .to_dict(lambda x: x.key, lambda x: x.to_list()))
+
     @lazy_property
     def daily_mission_data(self) -> Dict[int, DailyMissionDatum]:
         with self.dbmgr.session() as db:

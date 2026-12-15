@@ -13,13 +13,15 @@ from ...model.enums import *
 class room_accept_all(Module):
     async def do_task(self, client: pcrclient):
         room = await client.room_start()
-        for x in room.user_room_item_list:
-            if x.item_count:
-                res = await client.room_accept_all()
-                msg = await client.serialize_reward_summary(res.reward_list)
-                self._log(msg)
-                return
-        raise SkipError('没有可收取的家园物品。')
+        items = room.user_room_item_list or []
+        if not any(item.item_count for item in items):
+            raise SkipError('没有可收取的家园物品。')
+        if client.stamina_plan:
+            rewards = await client.stamina_plan.collect_room(client, items, self._log)
+        else:
+            rewards = (await client.room_accept_all()).reward_list
+        if rewards:
+            self._log(await client.serialize_reward_summary(rewards))
 
 @description('等级提升时可自动升级')
 @name('升级家园家具')

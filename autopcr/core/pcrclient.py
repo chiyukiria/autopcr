@@ -4,6 +4,7 @@ from .sdkclient import sdkclient
 from .sessionmgr import sessionmgr
 from .misc import errorhandler, mutexhandler
 from .datamgr import datamgr
+from .stamina import StaminaPlan
 from ..db.database import db
 from typing import Callable, Tuple, Union, Optional
 import typing, math
@@ -1107,11 +1108,11 @@ class pcrclient(apiclient):
         req.current_currency_num = self.data.get_shop_gold(shop_id)
         return await self.request(req)
 
-    async def mission_receive(self, type: int):
+    async def mission_receive(self, type: int, mission_id: int = 0, buy_id: int = 0):
         req = MissionAcceptRequest()
         req.type = type
-        req.buy_id = 0
-        req.id = 0
+        req.buy_id = buy_id
+        req.id = mission_id
         return await self.request(req)
 
     async def get_tower_top(self):
@@ -1773,14 +1774,11 @@ class pcrclient(apiclient):
 
         stamina_coefficient = self.data.get_quest_stamina_half_campaign_times(quest)
         if not stamina_coefficient: stamina_coefficient = 100
+        cost = math.floor(info.stamina * (stamina_coefficient / 100))
+        plan = self.stamina_plan
         result: List[InventoryInfo] = []
         clear_count = 0
-        async def skip(times) -> Tuple[bool, List[InventoryInfo]]:
-            while self.data.stamina < int(math.floor((info.stamina * (stamina_coefficient / 100)))) * times:
-                if self.stamina_recover_cnt > self.data.recover_stamina_exec_count:
-                    await self.recover_stamina()
-                else:
-                    return True, []
+        async def skip(times: int):
             if db.is_shiori_quest(quest):
                 event = db.quest_to_event[quest].event_id
                 resp = await self.shiori_quest_skip(event, quest, times)
@@ -1798,17 +1796,34 @@ class pcrclient(apiclient):
             clear_count += times
             if self.quest_skip_remaining is not None:
                 self.set_quest_skip_remaining(self.quest_skip_remaining - times)
-            result = []
             if resp.quest_result_list:
                 for result_list in resp.quest_result_list:
                     if hasattr(result_list, 'quest_result'):
                         for quest_result in result_list.quest_result:
-                            result = result + quest_result.reward_list
+                            result.extend(quest_result.reward_list)
                     else:
-                        result = result + result_list.reward_list
+                        result.extend(result_list.reward_list)
             if resp.bonus_reward_list:
-                result = result + resp.bonus_reward_list
-            return False, result
+                result.extend(resp.bonus_reward_list)
+
+        async def run_batch(count: int) -> bool:
+            while count > 0:
+                required = cost * count
+                if self.data.stamina >= required:
+                    await skip(count)
+                    return False
+                if plan and plan.smart and not self.is_stamina_get_not_run() and not self.is_stamina_consume_not_run():
+                    await plan.refill(self, required)
+                    # 先消耗已有体力，为暂缓的奖励腾出空间，再继续本批的剩余次数。
+                    available = min(count, self.data.stamina // cost)
+                    if available:
+                        await skip(available)
+                        count -= available
+                        continue
+                if self.stamina_recover_cnt <= self.data.recover_stamina_exec_count:
+                    return True
+                await self.recover_stamina()
+            return False
 
         no_stamina = False
         if info.daily_limit:
@@ -1825,17 +1840,14 @@ class pcrclient(apiclient):
                         await self.recover_challenge(quest)
                     remain = info.daily_limit
                 t = min(times, remain)
-                no_stamina, resp = await skip(t)
+                no_stamina = await run_batch(t)
                 if no_stamina:
                     break
-
-                result = result + resp
 
                 times -= t
                 remain -= t
         else:
-            no_stamina, resp = await skip(times)
-            result = result + resp
+            no_stamina = await run_batch(times)
 
         if no_stamina and self.quest_skip_remaining is not None:
             self._keys['quest_skip_no_stamina'] = True
@@ -1898,6 +1910,9 @@ class pcrclient(apiclient):
     async def room_accept_all(self):
         req = RoomReceiveItemAllRequest()
         return await self.request(req)
+
+    async def room_accept(self, serial_id: int):
+        return await self.request(RoomReceiveItemRequest(serial_id=serial_id))
 
     async def room_start(self) -> RoomStartResponse:
         if not self.data.is_quest_cleared(11002001):
@@ -2010,6 +2025,13 @@ class pcrclient(apiclient):
 
     def is_cron_run(self):
         return self._get_key('cron_run', False)
+
+    @property
+    def stamina_plan(self) -> Optional[StaminaPlan]:
+        return self._keys.get('stamina_plan')
+
+    def set_stamina_options(self, smart: bool, exclude_room: bool):
+        self._keys['stamina_plan'] = StaminaPlan(smart, exclude_room) if smart or exclude_room else None
 
     def set_stamina_recover_cnt(self, value: int):
         self._keys['stamina_recover_times'] = value

@@ -26,83 +26,54 @@ class CronModule(Module):
             return False
 
 class NormalCronModule(CronModule):
-    def get_clanbattle_run_status(self) -> bool: ...
-    def get_module_exclude_type(self) -> List[str]: ...
+    def get_cron_time(self) -> str:
+        return self.get_config(f"time_{self.key}")
 
     async def is_cron_condition(self) -> bool:
-        is_clan_battle_run = self.get_clanbattle_run_status()
-        is_clan_battle_time = db.is_clan_battle_time()
-        return not is_clan_battle_time or is_clan_battle_run
+        return not db.is_clan_battle_time() or self.get_config(f"clanbattle_run_{self.key}")
 
     async def update_client(self, client: pcrclient):
         await super().update_client(client)
-        module_exclude_type = self.get_module_exclude_type()
-        if "体力获取" in module_exclude_type:
+        excluded = self.get_config(f"module_exclude_type_{self.key}")
+        client.set_stamina_options(self.get_config(f"smart_stamina_{self.key}"), "家园" in excluded)
+        if "体力获取" in excluded:
             client.set_stamina_get_not_run()
-        if "体力消耗" in module_exclude_type:
+        if "体力消耗" in excluded:
             client.set_stamina_consume_not_run()
 
 
-@multichoice("module_exclude_type_cron1", "不执行日常模块", [], ['体力获取', '体力消耗'])
-@booltype("clanbattle_run_cron1", "会战期间执行", False)
-@timetype("time_cron1", "执行时间", "00:00")
-@description('定时执行')
+def _normal_cron(cls):
+    key = cls.__name__
+    cls = timetype(f"time_{key}", "执行时间", "00:00")(cls)
+    cls = booltype(f"smart_stamina_{key}", "智能防溢出", False)(cls)
+    cls = booltype(f"clanbattle_run_{key}", "会战期间执行", False)(cls)
+    cls = multichoice(f"module_exclude_type_{key}", "不执行日常模块", [], ["体力获取", "体力消耗", "家园"])(cls)
+    cls = description('排除「家园」只跳过家具体力。智能防溢出按自然恢复上限领取每日任务和家园体力，扫荡缺体时优先补领。')(cls)
+    return notrunnable(default(False)(cls))
+
+
+@_normal_cron
 @name("定时任务1")
-@default(False)
-@notrunnable
 class cron1(NormalCronModule):
-    def get_cron_time(self) -> str:
-        return self.get_config("time_cron1")
-    def get_clanbattle_run_status(self) -> bool:
-        return self.get_config("clanbattle_run_cron1")
-    def get_module_exclude_type(self) -> List[str]:
-        return self.get_config("module_exclude_type_cron1")
+    pass
 
-@multichoice("module_exclude_type_cron2", "不执行日常模块", [], ['体力获取', '体力消耗'])
-@booltype("clanbattle_run_cron2", "会战期间执行", False)
-@timetype("time_cron2", "执行时间", "00:00")
-@description('定时执行')
+
+@_normal_cron
 @name("定时任务2")
-@default(False)
-@notrunnable
 class cron2(NormalCronModule):
-    def get_cron_time(self) -> str:
-        return self.get_config("time_cron2")
-    def get_clanbattle_run_status(self) -> bool:
-        return self.get_config("clanbattle_run_cron2")
-    def get_module_exclude_type(self) -> List[str]:
-        return self.get_config("module_exclude_type_cron2")
+    pass
 
 
-@multichoice("module_exclude_type_cron3", "不执行日常模块", [], ['体力获取', '体力消耗'])
-@booltype("clanbattle_run_cron3", "会战期间执行", False)
-@timetype("time_cron3", "执行时间", "00:00")
-@description('定时执行')
+@_normal_cron
 @name("定时任务3")
-@default(False)
-@notrunnable
 class cron3(NormalCronModule):
-    def get_cron_time(self) -> str:
-        return self.get_config("time_cron3")
-    def get_clanbattle_run_status(self) -> bool:
-        return self.get_config("clanbattle_run_cron3")
-    def get_module_exclude_type(self) -> List[str]:
-        return self.get_config("module_exclude_type_cron3")
+    pass
 
-@multichoice("module_exclude_type_cron4", "不执行日常模块", [], ['体力获取', '体力消耗'])
-@booltype("clanbattle_run_cron4", "会战期间执行", False)
-@timetype("time_cron4", "执行时间", "00:00")
-@description('定时执行')
+
+@_normal_cron
 @name("定时任务4")
-@default(False)
-@notrunnable
 class cron4(NormalCronModule):
-    def get_cron_time(self) -> str:
-        return self.get_config("time_cron4")
-    def get_clanbattle_run_status(self) -> bool:
-        return self.get_config("clanbattle_run_cron4")
-    def get_module_exclude_type(self) -> List[str]:
-        return self.get_config("module_exclude_type_cron4")
+    pass
 
 @conditional_execution2('run_condition_cron5', [], desc='执行庆典', check=False)
 @timetype("time_cron5", "执行时间", "00:00")
