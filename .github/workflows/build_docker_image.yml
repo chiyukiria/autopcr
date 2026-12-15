@@ -5,6 +5,7 @@ on:
     branches:
       - 'main'
       - 'dev'
+      - 'test'
     tags:
       - 'v*'
 
@@ -59,6 +60,8 @@ jobs:
             type=raw,value=ci-{{commit_date 'YYYYMMDD-HHmmss' tz='Asia/Shanghai'}}-{{sha}},enable=${{ github.ref == 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
             type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' && !startsWith(github.ref, 'refs/tags/') }}
             type=raw,value=dev-{{commit_date 'YYYYMMDD-HHmmss' tz='Asia/Shanghai'}}-{{sha}},enable=${{ github.ref == 'refs/heads/dev' && !startsWith(github.ref, 'refs/tags/') }}
+            type=raw,value=test,enable=${{ github.ref == 'refs/heads/test' }}
+            type=raw,value=test-{{commit_date 'YYYYMMDD-HHmmss' tz='Asia/Shanghai'}}-{{sha}},enable=${{ github.ref == 'refs/heads/test' }}
           flavor: |
             latest=${{ github.ref == 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
