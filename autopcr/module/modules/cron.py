@@ -48,7 +48,7 @@ def _normal_cron(cls):
     cls = booltype(f"smart_stamina_{key}", "智能防溢出", False)(cls)
     cls = booltype(f"clanbattle_run_{key}", "会战期间执行", False)(cls)
     cls = multichoice(f"module_exclude_type_{key}", "不执行日常模块", [], ["体力获取", "体力消耗", "家园"])(cls)
-    cls = description('排除「家园」只跳过家具体力。智能防溢出按自然恢复上限领取每日任务和家园体力，扫荡缺体时优先补领。')(cls)
+    cls = description('定时执行')(cls)
     return notrunnable(default(False)(cls))
 
 
