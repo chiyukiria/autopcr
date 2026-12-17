@@ -26,6 +26,7 @@ LABYRINTH_BLOCK_TYPE_NAME = {
 @singlechoice('labyrinth_reroll_third_block_type', '区域3/5第3格', '事件', ['遗物', '事件', '任意'])
 @singlechoice('labyrinth_reroll_second_block_type', '区域2第4格', '遗物', ['遗物', '商店', '任意'])
 @singlechoice('labyrinth_reroll_max_count', '重开上限', 100, [100, 500, 1000, 2000])
+@booltype('labyrinth_reroll_quick', '快速', False)
 @booltype('labyrinth_reroll_perfect_start', '完美开局', False)
 @LabyrinthGuildConfig('labyrinth_reroll_guild_id', '公会', 5)
 @singlechoice('labyrinth_reroll_difficulty', '难度', 5, [1, 2, 3, 4, 5])
@@ -131,7 +132,13 @@ class labyrinth_start_reroll(Module):
             return 1
         return min(max(cleared) + 1, 5)
 
-    def _build_expected_block_types(self, third_block_type: str, second_block_type: str) -> Dict[int, Dict[int, Set[eLabyrinthBlockType]]]:
+    def _build_expected_block_types(
+        self,
+        third_block_type: str,
+        second_block_type: str,
+        perfect_start: bool,
+        quick: bool,
+    ) -> Dict[int, Dict[int, Set[eLabyrinthBlockType]]]:
         expected = {
             area: {
                 column: set(block_types)
@@ -154,6 +161,10 @@ class labyrinth_start_reroll(Module):
             '任意': {eLabyrinthBlockType.RELIC, eLabyrinthBlockType.SHOP},
         }.get(second_block_type, {eLabyrinthBlockType.RELIC})
         expected[2][4] = set(second_types)
+
+        if perfect_start and quick:
+            expected[4][2].add(eLabyrinthBlockType.RELIC)
+            expected[4][7].add(eLabyrinthBlockType.RELIC)
         return expected
 
     def _find_area_route(self, area: int, map_list: List, area3_bosses: Set[int], area5_bosses: Set[int], perfect_start: bool, expected_block_types: Dict[int, Dict[int, Set[eLabyrinthBlockType]]]) -> Tuple[Optional[List], str]:
@@ -253,8 +264,11 @@ class labyrinth_start_reroll(Module):
         third_block_type: str = self.get_config('labyrinth_reroll_third_block_type')
         second_block_type: str = self.get_config('labyrinth_reroll_second_block_type')
         perfect_start: bool = self.get_config('labyrinth_reroll_perfect_start')
+        quick: bool = self.get_config('labyrinth_reroll_quick')
         max_count: int = self.get_config('labyrinth_reroll_max_count')
-        expected_block_types = self._build_expected_block_types(third_block_type, second_block_type)
+        expected_block_types = self._build_expected_block_types(
+            third_block_type, second_block_type, perfect_start, quick
+        )
 
         top = await client.labyrinth_top()
         max_unlocked_difficulty = self._max_unlocked_difficulty(top)
